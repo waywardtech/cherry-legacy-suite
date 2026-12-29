@@ -35,3 +35,6 @@ jobs:
           done < <(find plugins themes -name '*.php' -print0)
           if [ "$failed" -ne 0 ]; then echo "PHP lint found problems"; exit 1; fi
           echo "All PHP files passed lint on PHP ${{ matrix.php }}"
+
+      - name: Check nested listings and query restoration
+        run: php tests/listings.php
