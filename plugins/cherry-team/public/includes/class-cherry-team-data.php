@@ -34,14 +34,6 @@ class Cherry_Team_Data {
 	private $query_args = array();
 
 	/**
-	 * Holder for the main query object, while team query processing
-	 *
-	 * @since 1.0.0
-	 * @var   object
-	 */
-	private $temp_query = null;
-
-	/**
 	 * The array of arguments for template file.
 	 *
 	 * @since 1.0.0
@@ -130,10 +122,6 @@ class Cherry_Team_Data {
 
 		global $wp_query;
 
-		$this->temp_query = $wp_query;
-		$wp_query = null;
-		$wp_query = $query;
-
 		// Fix boolean.
 		if ( isset( $args['pager'] ) && ( ( 'true' == $args['pager'] ) || true === $args['pager'] ) ) {
 			$args['pager'] = true;
@@ -146,44 +134,49 @@ class Cherry_Team_Data {
 			return;
 		}
 
-		$css_classes = array();
+		// Each invocation owns its parent, including recursive shortcode renders.
+		$parent_query = $wp_query;
+		$wp_query = $query;
+		try {
+			$css_classes = array();
 
-		if ( ! empty( $args['wrap_class'] ) ) {
-			$css_classes[] = esc_attr( $args['wrap_class'] );
+			if ( ! empty( $args['wrap_class'] ) ) {
+				$css_classes[] = esc_attr( $args['wrap_class'] );
+			}
+
+			if ( ! empty( $args['template'] ) ) {
+				$css_classes[] = $this->get_template_class( $args['template'] );
+			}
+
+			if ( ! empty( $args['class'] ) ) {
+				$css_classes[] = esc_attr( $args['class'] );
+			}
+
+			$css_class = implode( ' ', $css_classes );
+
+			// Open wrapper.
+			$output .= sprintf( '<div class="%s">', $css_class );
+
+			if ( ! empty( $args['title'] ) ) {
+				$output .= $args['before_title'] . $args['title'] . $args['after_title'];
+			}
+
+			if ( false !== $args['container'] ) {
+				$output .= sprintf( $args['container'], $this->get_team_loop( $query, $args ) );
+			} else {
+				$output .= $this->get_team_loop( $query, $args );
+			}
+
+			// Close wrapper.
+			$output .= '</div>';
+
+			if ( true == $args['pager'] ) {
+				$output .= get_the_posts_pagination();
+			}
+		} finally {
+			$wp_query = $parent_query;
+			wp_reset_postdata();
 		}
-
-		if ( ! empty( $args['template'] ) ) {
-			$css_classes[] = $this->get_template_class( $args['template'] );
-		}
-
-		if ( ! empty( $args['class'] ) ) {
-			$css_classes[] = esc_attr( $args['class'] );
-		}
-
-		$css_class = implode( ' ', $css_classes );
-
-		// Open wrapper.
-		$output .= sprintf( '<div class="%s">', $css_class );
-
-		if ( ! empty( $args['title'] ) ) {
-			$output .= $args['before_title'] . $args['title'] . $args['after_title'];
-		}
-
-		if ( false !== $args['container'] ) {
-			$output .= sprintf( $args['container'], $this->get_team_loop( $query, $args ) );
-		} else {
-			$output .= $this->get_team_loop( $query, $args );
-		}
-
-		// Close wrapper.
-		$output .= '</div>';
-
-		if ( true == $args['pager'] ) {
-			$output .= get_the_posts_pagination();
-		}
-
-		$wp_query = null;
-		$wp_query = $this->temp_query;
 
 		/**
 		 * Filters HTML-formatted team before display or return.
@@ -194,9 +187,6 @@ class Cherry_Team_Data {
 		 * @param array  $args   The array of arguments.
 		 */
 		$output = apply_filters( 'cherry_team_html', $output, $query, $args );
-
-		wp_reset_query();
-		wp_reset_postdata();
 
 		if ( true != $args['echo'] ) {
 			return $output;
